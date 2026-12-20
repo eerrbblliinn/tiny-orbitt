@@ -1,0 +1,2348 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tiny Orbit — Small games. Big breaks.</title>
+  <meta name="description" content="Tiny Orbit is a browser arcade for quick breaks. Play Neon Drift, chase a local high score, and read the devlog behind the game.">
+  <meta name="theme-color" content="#07070c">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2307070c'/%3E%3Ccircle cx='32' cy='32' r='18' fill='%23c7ff3e'/%3E%3Ccircle cx='32' cy='32' r='7' fill='%2307070c'/%3E%3Ccircle cx='48' cy='16' r='4' fill='%23ff4d6d'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=Instrument+Serif:ital@0;1&amp;family=Manrope:wght@400;500;600;700&amp;family=Syne:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <script>document.documentElement.classList.add('js');</script>
+  <style>
+    :root {
+      --ink: #07070c;
+      --ink-2: #0d0d16;
+      --panel: #11111b;
+      --panel-2: #171725;
+      --cream: #f2eee2;
+      --muted: #9f9caf;
+      --line: rgba(242, 238, 226, 0.14);
+      --lime: #c7ff3e;
+      --coral: #ff4d6d;
+      --sky: #69e7ff;
+      --display: 'Syne', 'Trebuchet MS', sans-serif;
+      --serif: 'Instrument Serif', Georgia, serif;
+      --mono: 'IBM Plex Mono', 'Courier New', monospace;
+      --body: 'Manrope', 'Trebuchet MS', sans-serif;
+      --ease: cubic-bezier(0.2, 0.75, 0.2, 1);
+      --max: 1380px;
+      --gutter: clamp(20px, 4vw, 60px);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html {
+      scroll-padding-top: 92px;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      html { scroll-behavior: smooth; }
+    }
+
+    body {
+      margin: 0;
+      background: var(--ink);
+      color: var(--cream);
+      font-family: var(--body);
+      font-size: 16px;
+      line-height: 1.55;
+      overflow-x: clip;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body.menu-open { overflow: hidden; }
+    ::selection { background: var(--lime); color: var(--ink); }
+    img { max-width: 100%; }
+    a { color: inherit; }
+    button, input, select, textarea { font: inherit; }
+    button, a { -webkit-tap-highlight-color: transparent; }
+
+    :focus-visible {
+      outline: 3px solid var(--sky);
+      outline-offset: 4px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .skip-link {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      z-index: 2000;
+      transform: translateY(-180%);
+      padding: 12px 16px;
+      background: var(--lime);
+      color: var(--ink);
+      font-size: 14px;
+      font-weight: 700;
+      text-decoration: none;
+      transition: transform 0.25s var(--ease);
+    }
+
+    .skip-link:focus { transform: translateY(0); }
+
+    .noise {
+      position: fixed;
+      inset: 0;
+      z-index: 900;
+      pointer-events: none;
+      opacity: 0.055;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.8'/%3E%3C/svg%3E");
+    }
+
+    .container {
+      width: min(calc(100% - (var(--gutter) * 2)), var(--max));
+      margin-inline: auto;
+    }
+
+    .site-header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 16px var(--gutter);
+      background: rgba(7, 7, 12, 0.92);
+      border-bottom: 1px solid transparent;
+      transition: padding 0.3s, border-color 0.3s, background 0.3s;
+    }
+
+    .site-header.is-scrolled {
+      padding-top: 10px;
+      padding-bottom: 10px;
+      background: rgba(7, 7, 12, 0.98);
+      border-color: var(--line);
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+      text-decoration: none;
+      flex-shrink: 0;
+    }
+
+    .brand__mark {
+      position: relative;
+      display: grid;
+      place-items: center;
+      width: 42px;
+      height: 42px;
+      border: 1.5px solid var(--lime);
+      border-radius: 50%;
+      color: var(--lime);
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: -0.04em;
+    }
+
+    .brand__mark::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      right: -2px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--coral);
+      box-shadow: 0 0 12px var(--coral);
+    }
+
+    .brand__name {
+      font-family: var(--display);
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      line-height: 1;
+    }
+
+    .brand__name small {
+      display: block;
+      margin-top: 4px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      gap: clamp(16px, 2.2vw, 32px);
+    }
+
+    .nav__link {
+      position: relative;
+      padding: 8px 0;
+      color: var(--cream);
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-decoration: none;
+      text-transform: uppercase;
+    }
+
+    .nav__link::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 2px;
+      height: 1.5px;
+      background: var(--lime);
+      transform: scaleX(0);
+      transform-origin: right center;
+      transition: transform 0.3s var(--ease);
+    }
+
+    .nav__link:hover::after, .nav__link.is-current::after { transform: scaleX(1); transform-origin: left center; }
+
+    .nav__cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 11px 16px;
+      border: 1.5px solid var(--lime);
+      border-radius: 999px;
+      background: var(--lime);
+      color: var(--ink);
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-decoration: none;
+      text-transform: uppercase;
+      transition: background 0.25s, color 0.25s, transform 0.25s;
+    }
+
+    .nav__cta:hover { background: transparent; color: var(--lime); transform: translateY(-2px); }
+
+    .menu-toggle {
+      display: none;
+      position: relative;
+      z-index: 130;
+      width: 46px;
+      height: 46px;
+      padding: 0;
+      border: 1.5px solid var(--cream);
+      background: var(--ink);
+      cursor: pointer;
+    }
+
+    .menu-toggle span {
+      position: absolute;
+      left: 11px;
+      width: 22px;
+      height: 1.5px;
+      background: var(--cream);
+      transition: transform 0.25s var(--ease), top 0.25s var(--ease);
+    }
+
+    .menu-toggle span:first-child { top: 17px; }
+    .menu-toggle span:last-child { top: 26px; }
+    .menu-toggle.is-open span:first-child { top: 21px; transform: rotate(45deg); }
+    .menu-toggle.is-open span:last-child { top: 21px; transform: rotate(-45deg); }
+
+    .hero {
+      position: relative;
+      min-height: 100svh;
+      display: flex;
+      align-items: center;
+      padding: 142px 0 64px;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 78% 38%, rgba(199, 255, 62, 0.16), transparent 26rem),
+        radial-gradient(circle at 12% 78%, rgba(255, 77, 109, 0.14), transparent 30rem),
+        radial-gradient(circle at 50% 10%, rgba(105, 231, 255, 0.08), transparent 28rem);
+    }
+
+    .hero::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.42;
+      background-image:
+        radial-gradient(circle at 20% 30%, rgba(242, 238, 226, 0.9) 0 1px, transparent 1.5px),
+        radial-gradient(circle at 72% 18%, rgba(242, 238, 226, 0.7) 0 1px, transparent 1.5px),
+        radial-gradient(circle at 42% 62%, rgba(242, 238, 226, 0.6) 0 1px, transparent 1.5px),
+        radial-gradient(circle at 88% 72%, rgba(242, 238, 226, 0.8) 0 1px, transparent 1.5px);
+      background-size: 190px 190px, 270px 270px, 230px 230px, 330px 330px;
+      background-position: 0 0, 40px 70px, 110px 20px, 80px 140px;
+    }
+
+    .hero__grid {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1.12fr) minmax(340px, 0.88fr);
+      gap: clamp(36px, 6vw, 96px);
+      align-items: center;
+    }
+
+    .eyebrow, .section-index {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 0 0 20px;
+      color: var(--lime);
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    .eyebrow::before, .section-index::before {
+      content: "";
+      width: 28px;
+      height: 1.5px;
+      background: currentColor;
+      flex-shrink: 0;
+    }
+
+    .hero__title {
+      margin: 0 0 28px;
+      font-family: var(--display);
+      font-size: clamp(4.2rem, 9.2vw, 10rem);
+      font-weight: 800;
+      line-height: 0.8;
+      letter-spacing: -0.075em;
+      text-wrap: balance;
+    }
+
+    .hero__title em {
+      display: inline-block;
+      font-family: var(--serif);
+      font-style: italic;
+      font-weight: 400;
+      letter-spacing: -0.03em;
+      color: var(--lime);
+    }
+
+    .hero__lede {
+      max-width: 600px;
+      margin: 0 0 32px;
+      color: var(--muted);
+      font-size: clamp(1.05rem, 1.45vw, 1.22rem);
+      line-height: 1.58;
+    }
+
+    .hero__actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px 22px;
+      margin-bottom: 44px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      padding: 14px 22px;
+      border: 1.5px solid var(--lime);
+      border-radius: 999px;
+      background: var(--lime);
+      color: var(--ink);
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      line-height: 1;
+      text-decoration: none;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: transform 0.25s var(--ease), background 0.25s, color 0.25s, box-shadow 0.25s;
+    }
+
+    .btn:hover { transform: translate(-2px, -2px); box-shadow: 5px 5px 0 var(--coral); }
+    .btn--ghost { background: transparent; color: var(--cream); border-color: var(--line); }
+    .btn--ghost:hover { border-color: var(--sky); color: var(--sky); box-shadow: 5px 5px 0 rgba(105, 231, 255, 0.25); }
+    .btn span { transition: transform 0.25s var(--ease); }
+    .btn:hover span { transform: translateY(3px); }
+
+    .hero__meta {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+      max-width: 650px;
+      padding-top: 20px;
+      border-top: 1px solid var(--line);
+    }
+
+    .hero__meta span {
+      display: block;
+      margin-bottom: 4px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .hero__meta strong {
+      display: block;
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.3;
+    }
+
+    .hero__art {
+      position: relative;
+      isolation: isolate;
+      min-height: 540px;
+      display: grid;
+      place-items: center;
+    }
+
+    .planet {
+      position: relative;
+      width: min(78%, 430px);
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.72), transparent 12%),
+        radial-gradient(circle at 64% 68%, #ff4d6d 0 18%, transparent 42%),
+        radial-gradient(circle at 30% 64%, #69e7ff 0 14%, transparent 38%),
+        linear-gradient(140deg, #c7ff3e 0%, #69e7ff 46%, #5145ff 72%, #ff4d6d 100%);
+      box-shadow: 0 0 90px rgba(199, 255, 62, 0.22), inset -28px -36px 80px rgba(7, 7, 12, 0.52);
+      animation: float 7s ease-in-out infinite;
+    }
+
+    .planet::before {
+      content: "";
+      position: absolute;
+      left: -24%;
+      right: -24%;
+      top: 47%;
+      height: 15%;
+      border: 1.5px solid rgba(242, 238, 226, 0.52);
+      border-radius: 50%;
+      transform: rotate(-18deg);
+      box-shadow: 0 0 24px rgba(105, 231, 255, 0.28);
+    }
+
+    .planet::after {
+      content: "";
+      position: absolute;
+      inset: 16% 20%;
+      border-radius: 50%;
+      border: 1px dashed rgba(7, 7, 12, 0.34);
+      transform: rotate(24deg);
+    }
+
+    .orbit {
+      position: absolute;
+      border: 1px solid rgba(242, 238, 226, 0.18);
+      border-radius: 50%;
+      pointer-events: none;
+    }
+
+    .orbit--one { width: 92%; aspect-ratio: 1; transform: rotate(20deg); }
+    .orbit--two { width: 116%; aspect-ratio: 1; transform: rotate(-28deg); }
+
+    .moon {
+      position: absolute;
+      top: 12%;
+      left: 12%;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--coral);
+      box-shadow: 0 0 26px var(--coral);
+    }
+
+    .moon--two { top: auto; left: auto; right: 10%; bottom: 16%; width: 10px; height: 10px; background: var(--sky); box-shadow: 0 0 18px var(--sky); }
+
+    .hero__badge {
+      position: absolute;
+      top: 8%;
+      right: 2%;
+      padding: 12px 14px;
+      border: 1.5px solid var(--ink);
+      background: var(--lime);
+      color: var(--ink);
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.3;
+      letter-spacing: 0.08em;
+      text-align: center;
+      text-transform: uppercase;
+      transform: rotate(5deg);
+      box-shadow: 6px 6px 0 var(--coral);
+    }
+
+    .hero__cartridge {
+      position: absolute;
+      left: 0;
+      bottom: 6%;
+      width: min(220px, 46%);
+      padding: 14px;
+      border: 1.5px solid var(--cream);
+      background: var(--panel);
+      box-shadow: 8px 8px 0 rgba(199, 255, 62, 0.24);
+      transform: rotate(-4deg);
+    }
+
+    .hero__cartridge-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 28px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .hero__cartridge strong {
+      display: block;
+      font-family: var(--display);
+      font-size: 24px;
+      font-weight: 800;
+      line-height: 0.95;
+      letter-spacing: -0.05em;
+    }
+
+    .hero__cartridge small {
+      display: block;
+      margin-top: 8px;
+      color: var(--lime);
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translateY(0) rotate(-2deg); }
+      50% { transform: translateY(-14px) rotate(2deg); }
+    }
+
+    .ticker {
+      position: relative;
+      z-index: 2;
+      overflow: hidden;
+      border-top: 1.5px solid var(--ink);
+      border-bottom: 1.5px solid var(--ink);
+      background: var(--lime);
+      color: var(--ink);
+      transform: rotate(-1.1deg) scale(1.02);
+    }
+
+    .ticker__track {
+      display: flex;
+      width: max-content;
+      animation: marquee 26s linear infinite;
+    }
+
+    .ticker:hover .ticker__track { animation-play-state: paused; }
+
+    .ticker__group {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      padding: 13px 11px;
+    }
+
+    .ticker__group span {
+      font-family: var(--display);
+      font-size: clamp(1rem, 1.4vw, 1.2rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .ticker__group i { font-style: normal; font-size: 1rem; }
+
+    @keyframes marquee { to { transform: translateX(-50%); } }
+
+    .section { position: relative; padding: clamp(88px, 10vw, 150px) 0; }
+
+    .section-head {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(280px, 420px);
+      gap: 30px 60px;
+      align-items: end;
+      margin-bottom: 44px;
+    }
+
+    .section-title {
+      margin: 0;
+      font-family: var(--display);
+      font-size: clamp(2.8rem, 5.5vw, 5.6rem);
+      font-weight: 800;
+      line-height: 0.9;
+      letter-spacing: -0.065em;
+      text-wrap: balance;
+    }
+
+    .section-title em {
+      font-family: var(--serif);
+      font-style: italic;
+      font-weight: 400;
+      letter-spacing: -0.025em;
+      color: var(--lime);
+    }
+
+    .section-intro {
+      margin: 0 0 4px;
+      color: var(--muted);
+      font-size: 16px;
+      line-height: 1.62;
+    }
+
+    .arcade {
+      display: grid;
+      grid-template-columns: minmax(0, 1.36fr) minmax(280px, 0.64fr);
+      gap: clamp(26px, 4vw, 56px);
+      align-items: start;
+    }
+
+    .cabinet {
+      padding: clamp(12px, 1.5vw, 18px);
+      border: 1.5px solid var(--lime);
+      background: var(--panel);
+      box-shadow: 10px 10px 0 rgba(199, 255, 62, 0.18);
+    }
+
+    .cabinet__top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 0 2px 12px;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .cabinet__status {
+      padding: 5px 9px;
+      border: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .cabinet__status[data-tone="live"] { color: var(--lime); border-color: rgba(199, 255, 62, 0.55); }
+    .cabinet__status[data-tone="over"] { color: var(--coral); border-color: rgba(255, 77, 109, 0.55); }
+
+    .game-shell { position: relative; }
+
+    .game-screen {
+      position: relative;
+      aspect-ratio: 4 / 3;
+      overflow: hidden;
+      border: 1.5px solid var(--line);
+      background: #05050a;
+    }
+
+    .game-screen:fullscreen {
+      width: 100vw;
+      height: 100vh;
+      aspect-ratio: auto;
+      border: 0;
+    }
+
+    .game-screen canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    .hud {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 3;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 16px;
+      pointer-events: none;
+    }
+
+    .hud__item span {
+      display: block;
+      margin-bottom: 3px;
+      color: rgba(242, 238, 226, 0.62);
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .hud__item strong {
+      display: block;
+      font-family: var(--display);
+      font-size: clamp(1.15rem, 2vw, 1.55rem);
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -0.03em;
+    }
+
+    .hud__item--right { text-align: right; }
+
+    .lives { display: flex; gap: 4px; margin-top: 5px; }
+    .life { width: 7px; height: 7px; border-radius: 50%; background: rgba(242, 238, 226, 0.18); }
+    .life.is-on { background: var(--coral); box-shadow: 0 0 9px var(--coral); }
+
+    .game-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+      display: grid;
+      place-items: center;
+      padding: 26px;
+      background: radial-gradient(circle at center, rgba(17, 17, 27, 0.82), rgba(5, 5, 10, 0.96));
+      text-align: center;
+      transition: opacity 0.3s var(--ease), visibility 0.3s var(--ease);
+    }
+
+    .game-overlay.is-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+
+    .overlay__inner { max-width: 500px; }
+
+    .overlay__kicker {
+      margin: 0 0 12px;
+      color: var(--lime);
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .game-overlay h3 {
+      margin: 0 0 12px;
+      font-family: var(--display);
+      font-size: clamp(1.8rem, 3.2vw, 3rem);
+      font-weight: 800;
+      line-height: 0.95;
+      letter-spacing: -0.055em;
+    }
+
+    .game-overlay p:not(.overlay__kicker) {
+      max-width: 42ch;
+      margin: 0 auto 22px;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.55;
+    }
+
+    .overlay__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+
+    .overlay__share {
+      padding: 12px 16px;
+      border: 1.5px solid var(--line);
+      border-radius: 999px;
+      background: transparent;
+      color: var(--cream);
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .overlay__share:hover { border-color: var(--sky); color: var(--sky); }
+
+    .cabinet__controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px;
+      padding-top: 14px;
+    }
+
+    .control-btn {
+      padding: 10px 14px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: transparent;
+      color: var(--cream);
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background 0.25s, color 0.25s, border-color 0.25s, transform 0.25s;
+    }
+
+    .control-btn:hover:not(:disabled) { border-color: var(--lime); color: var(--lime); transform: translateY(-2px); }
+    .control-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .control-btn--primary { background: var(--lime); border-color: var(--lime); color: var(--ink); }
+    .control-btn--primary:hover:not(:disabled) { background: transparent; color: var(--lime); }
+
+    .touch-controls {
+      display: none;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      padding-top: 10px;
+    }
+
+    .touch-btn {
+      padding: 18px;
+      border: 1.5px solid var(--line);
+      background: var(--panel-2);
+      color: var(--cream);
+      font-family: var(--display);
+      font-size: 26px;
+      line-height: 1;
+      cursor: pointer;
+      touch-action: none;
+      user-select: none;
+    }
+
+    .touch-btn.is-down { background: var(--lime); color: var(--ink); }
+
+    .game-info { padding-top: 6px; }
+
+    .game-info h2 {
+      margin: 0 0 14px;
+      font-family: var(--display);
+      font-size: clamp(2.2rem, 3.8vw, 3.6rem);
+      font-weight: 800;
+      line-height: 0.92;
+      letter-spacing: -0.06em;
+    }
+
+    .game-info > p:not(.section-index) {
+      margin: 0 0 22px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .mode-switch {
+      display: inline-flex;
+      padding: 4px;
+      margin-bottom: 24px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--panel);
+    }
+
+    .mode-btn {
+      padding: 9px 15px;
+      border: 0;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .mode-btn[aria-pressed="true"] { background: var(--lime); color: var(--ink); }
+
+    .how-list {
+      list-style: none;
+      margin: 0 0 24px;
+      padding: 0;
+      border-top: 1px solid var(--line);
+    }
+
+    .how-list li {
+      display: grid;
+      grid-template-columns: 34px minmax(0, 1fr);
+      gap: 12px;
+      padding: 13px 0;
+      border-bottom: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    .how-list li span {
+      color: var(--lime);
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .how-list kbd {
+      display: inline-block;
+      min-width: 24px;
+      padding: 2px 6px;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: var(--panel-2);
+      color: var(--cream);
+      font-family: var(--mono);
+      font-size: 12px;
+      text-align: center;
+    }
+
+    .best-card {
+      padding: 18px;
+      border: 1.5px solid var(--line);
+      background: var(--panel);
+    }
+
+    .best-card span {
+      display: block;
+      margin-bottom: 6px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .best-card strong {
+      display: block;
+      color: var(--lime);
+      font-family: var(--display);
+      font-size: clamp(2rem, 3.5vw, 3rem);
+      font-weight: 800;
+      line-height: 0.9;
+      letter-spacing: -0.06em;
+    }
+
+    .best-card small { display: block; margin-top: 8px; color: var(--muted); font-size: 12px; }
+
+    .leaderboard { background: var(--ink-2); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+
+    .leaderboard__grid {
+      display: grid;
+      grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+      gap: clamp(36px, 6vw, 90px);
+      align-items: start;
+    }
+
+    .score-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      border-top: 1.5px solid var(--cream);
+    }
+
+    .score-row {
+      display: grid;
+      grid-template-columns: 46px minmax(0, 1fr) auto;
+      gap: 14px;
+      align-items: baseline;
+      padding: 17px 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .score-row__rank { color: var(--lime); font-family: var(--mono); font-size: 12px; }
+    .score-row__value { font-family: var(--display); font-size: clamp(1.4rem, 2.4vw, 2rem); font-weight: 700; letter-spacing: -0.04em; }
+    .score-row__date { color: var(--muted); font-family: var(--mono); font-size: 12px; text-transform: uppercase; }
+    .score-list__empty { padding: 18px 0; color: var(--muted); border-bottom: 1px solid var(--line); }
+
+    .devlog-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: clamp(20px, 3vw, 34px);
+    }
+
+    .devlog-card {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      border-top: 1.5px solid var(--cream);
+    }
+
+    .devlog-card__media {
+      margin: 14px 0 18px;
+      aspect-ratio: 4 / 3;
+      overflow: hidden;
+      background: linear-gradient(135deg, var(--panel-2), #25213a);
+    }
+
+    .devlog-card__media img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      filter: saturate(0.72) contrast(1.08);
+      transition: transform 0.9s var(--ease), filter 0.5s;
+    }
+
+    .devlog-card:hover .devlog-card__media img { transform: scale(1.045); filter: saturate(0.95) contrast(1.08); }
+
+    .devlog-card__meta {
+      margin: 0 0 10px;
+      color: var(--lime);
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .devlog-card h3 {
+      margin: 0 0 10px;
+      font-family: var(--display);
+      font-size: clamp(1.4rem, 2vw, 1.85rem);
+      font-weight: 700;
+      line-height: 1.02;
+      letter-spacing: -0.04em;
+    }
+
+    .devlog-card > p, .devlog-card__body > p {
+      margin: 0 0 16px;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.56;
+    }
+
+    .devlog-card details { margin-top: auto; }
+
+    .devlog-card summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 0;
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      color: var(--cream);
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      list-style: none;
+      cursor: pointer;
+      text-transform: uppercase;
+    }
+
+    .devlog-card summary::-webkit-details-marker { display: none; }
+    .devlog-card summary span { color: var(--lime); font-size: 17px; line-height: 1; transition: transform 0.25s; }
+    .devlog-card details[open] summary span { transform: rotate(45deg); }
+
+    .devlog-card__more { padding-top: 14px; }
+    .devlog-card__more p { margin: 0 0 12px; color: var(--muted); font-size: 14px; line-height: 1.6; }
+
+    .about { background: var(--ink-2); border-top: 1px solid var(--line); }
+
+    .about__grid {
+      display: grid;
+      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+      gap: clamp(36px, 6vw, 100px);
+      align-items: start;
+    }
+
+    .about__copy { max-width: 650px; }
+
+    .about__lead {
+      margin: 0 0 20px;
+      color: var(--cream);
+      font-family: var(--display);
+      font-size: clamp(1.35rem, 2.1vw, 1.9rem);
+      font-weight: 600;
+      line-height: 1.22;
+      letter-spacing: -0.03em;
+    }
+
+    .about__copy p:not(.about__lead) { margin: 0 0 16px; color: var(--muted); line-height: 1.65; }
+
+    .about__stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+      margin-top: 28px;
+      padding-top: 20px;
+      border-top: 1px solid var(--line);
+    }
+
+    .about__stats span { display: block; margin-bottom: 4px; color: var(--muted); font-family: var(--mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }
+    .about__stats strong { display: block; font-family: var(--display); font-size: 1.55rem; font-weight: 700; letter-spacing: -0.04em; }
+
+    .footer { padding: 52px 0 26px; border-top: 1px solid var(--line); background: var(--ink); }
+
+    .footer__top {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+      gap: 28px;
+      align-items: start;
+      padding-bottom: 40px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .footer__mark { font-family: var(--display); font-size: clamp(2.8rem, 5.5vw, 5rem); font-weight: 800; line-height: 0.8; letter-spacing: -0.08em; }
+    .footer__top p { max-width: 36ch; margin: 0; color: var(--muted); line-height: 1.55; }
+    .footer__top a { display: inline-flex; align-items: center; gap: 8px; padding-bottom: 4px; border-bottom: 1px solid var(--line); color: var(--cream); font-family: var(--mono); font-size: 12px; letter-spacing: 0.06em; text-decoration: none; text-transform: uppercase; white-space: nowrap; }
+    .footer__top a:hover { color: var(--lime); border-color: var(--lime); }
+
+    .footer__bottom {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px 26px;
+      padding-top: 22px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: 0.04em;
+    }
+
+    .footer__bottom strong { color: var(--lime); font-weight: 500; }
+
+    .js .reveal {
+      opacity: 0;
+      transform: translateY(24px);
+      transition: opacity 0.8s var(--ease) var(--delay, 0s), transform 0.8s var(--ease) var(--delay, 0s);
+    }
+
+    .js .reveal.is-visible { opacity: 1; transform: none; }
+
+    @media (max-width: 1080px) {
+      .hero__grid { gap: 42px; }
+      .hero__art { min-height: 470px; }
+      .hero__cartridge { width: 190px; }
+    }
+
+    @media (max-width: 920px) {
+      .menu-toggle { display: block; }
+
+      .nav {
+        position: fixed;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 110;
+        width: min(88vw, 420px);
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: center;
+        gap: 4px;
+        padding: 92px 34px 40px;
+        background: var(--ink);
+        border-left: 1px solid var(--line);
+        transform: translateX(102%);
+        transition: transform 0.42s var(--ease);
+      }
+
+      .nav.is-open { transform: none; }
+
+      .nav__link {
+        width: 100%;
+        padding: 15px 0;
+        border-bottom: 1px solid var(--line);
+        font-family: var(--display);
+        font-size: 2rem;
+        font-weight: 700;
+        letter-spacing: -0.04em;
+        text-transform: none;
+      }
+
+      .nav__link::after { display: none; }
+      .nav__cta { margin-top: 22px; padding: 14px 22px; font-size: 13px; }
+
+      .hero { min-height: auto; padding-top: 124px; }
+      .hero__grid { grid-template-columns: minmax(0, 1fr); }
+      .hero__art { min-height: 440px; max-width: 620px; width: 100%; justify-self: start; }
+
+      .section-head { grid-template-columns: minmax(0, 1fr); align-items: start; }
+      .section-intro { max-width: 560px; }
+
+      .arcade { grid-template-columns: minmax(0, 1fr); }
+      .game-info { max-width: 680px; }
+
+      .leaderboard__grid { grid-template-columns: minmax(0, 1fr); }
+      .about__grid { grid-template-columns: minmax(0, 1fr); }
+      .footer__top { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+      .footer__top a { justify-self: start; }
+    }
+
+    @media (max-width: 760px) {
+      .devlog-grid { grid-template-columns: minmax(0, 1fr); }
+      .devlog-card { display: grid; grid-template-columns: minmax(140px, 0.72fr) minmax(0, 1.28fr); gap: 18px; }
+      .devlog-card__media { margin: 14px 0 0; aspect-ratio: 1 / 1; }
+      .devlog-card__body { display: flex; flex-direction: column; padding-top: 14px; }
+
+      .touch-controls { display: grid; }
+
+      .hud { padding: 11px 12px; }
+      .hud__item span { font-size: 12px; }
+      .hud__item strong { font-size: 1.1rem; }
+    }
+
+    @media (max-width: 620px) {
+      .brand__name { display: none; }
+      .hero__title { font-size: clamp(3.7rem, 18vw, 6rem); }
+      .hero__meta { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+      .hero__art { min-height: 390px; }
+      .hero__badge { top: 2%; right: 0; font-size: 12px; }
+      .hero__cartridge { width: 168px; bottom: 0; }
+      .planet { width: min(76%, 340px); }
+
+      .section-head { margin-bottom: 34px; }
+      .game-overlay { padding: 18px; }
+      .game-overlay p:not(.overlay__kicker) { font-size: 14px; }
+      .overlay__actions { flex-direction: column; align-items: stretch; }
+      .overlay__share { width: 100%; }
+
+      .about__stats { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+      .footer__top { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    @media (max-width: 520px) {
+      .devlog-card { display: flex; }
+      .devlog-card__media { aspect-ratio: 4 / 3; }
+      .devlog-card__body { padding-top: 0; }
+      .hero__cartridge { display: none; }
+      .hero__art { min-height: 340px; }
+      .hud__item--right { display: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+
+      .js .reveal { opacity: 1 !important; transform: none !important; }
+      .ticker__track { animation: none; }
+      .planet { animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="noise" aria-hidden="true"></div>
+
+  <header class="site-header" id="siteHeader">
+    <a class="brand" href="#top" aria-label="Tiny Orbit, back to top">
+      <span class="brand__mark" aria-hidden="true">TO</span>
+      <span class="brand__name">TINY ORBIT<small>Browser arcade</small></span>
+    </a>
+
+    <nav class="nav" id="primaryNav" aria-label="Primary navigation">
+      <a class="nav__link" href="#play">Play</a>
+      <a class="nav__link" href="#scores">Scores</a>
+      <a class="nav__link" href="#devlog">Devlog</a>
+      <a class="nav__link" href="#about">About</a>
+      <a class="nav__cta" href="#play">Play now <span aria-hidden="true">↗</span></a>
+    </nav>
+
+    <button class="menu-toggle" id="menuToggle" type="button" aria-label="Open menu" aria-controls="primaryNav" aria-expanded="false">
+      <span></span>
+      <span></span>
+    </button>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top" aria-labelledby="hero-title">
+      <div class="container hero__grid">
+        <div class="hero__copy">
+          <p class="eyebrow reveal">Browser arcade / Issue 08</p>
+          <h1 class="hero__title reveal" id="hero-title" style="--delay: 0.06s">SMALL GAMES.<br><em>BIG BREAKS.</em></h1>
+          <p class="hero__lede reveal" style="--delay: 0.14s">Tiny Orbit makes quick, weird, pick-up-and-play games for the space between meetings. No downloads. No accounts. Just one more run.</p>
+          <div class="hero__actions reveal" style="--delay: 0.22s">
+            <a class="btn" href="#play">Play Neon Drift <span aria-hidden="true">↓</span></a>
+            <a class="btn btn--ghost" href="#devlog">Read the devlog</a>
+          </div>
+          <div class="hero__meta reveal" style="--delay: 0.3s">
+            <div><span>Game</span><strong>Neon Drift</strong></div>
+            <div><span>Controls</span><strong>Keyboard + touch</strong></div>
+            <div><span>Run time</span><strong>Five minutes max</strong></div>
+          </div>
+        </div>
+
+        <div class="hero__art reveal" style="--delay: 0.16s" aria-hidden="true">
+          <div class="orbit orbit--two"><span class="moon"></span></div>
+          <div class="orbit orbit--one"><span class="moon moon--two"></span></div>
+          <div class="planet"></div>
+          <div class="hero__badge">NO DOWNLOADS<br>NO ACCOUNTS</div>
+          <div class="hero__cartridge">
+            <div class="hero__cartridge-top"><span>Cartridge 01</span><span>4 KB</span></div>
+            <strong>NEON DRIFT</strong>
+            <small>One ship. Three lives.</small>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="ticker" aria-hidden="true">
+      <div class="ticker__track">
+        <div class="ticker__group">
+          <span>One more run</span><i>+</i>
+          <span>No installs</span><i>+</i>
+          <span>Made for tabs</span><i>+</i>
+          <span>High score bragging rights</span><i>+</i>
+          <span>Small games, big breaks</span><i>+</i>
+        </div>
+        <div class="ticker__group">
+          <span>One more run</span><i>+</i>
+          <span>No installs</span><i>+</i>
+          <span>Made for tabs</span><i>+</i>
+          <span>High score bragging rights</span><i>+</i>
+          <span>Small games, big breaks</span><i>+</i>
+        </div>
+      </div>
+    </div>
+
+    <section class="section" id="play" aria-labelledby="play-title">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="section-index reveal">01 / Now playing</p>
+            <h2 class="section-title reveal" id="play-title" style="--delay: 0.06s">Neon Drift.<br><em>Try not to blink.</em></h2>
+          </div>
+          <p class="section-intro reveal" style="--delay: 0.12s">Steer a tiny ship through a very rude meteor shower. Grab green stars, build a combo, and keep three lives alive for as long as your reflexes allow.</p>
+        </div>
+
+        <div class="arcade">
+          <div class="cabinet reveal">
+            <div class="cabinet__top">
+              <span>Neon Drift / v1.0</span>
+              <span class="cabinet__status" id="gameStatus" data-tone="">READY</span>
+            </div>
+
+            <div class="game-shell">
+              <div class="game-screen" id="gameScreen">
+                <canvas id="gameCanvas" width="800" height="600" aria-label="Neon Drift, a canvas game where you steer a ship to collect stars and avoid meteors"></canvas>
+
+                <div class="hud" aria-hidden="true">
+                  <div class="hud__item">
+                    <span>Score</span>
+                    <strong id="score">00000</strong>
+                    <div class="lives" id="lives"></div>
+                  </div>
+                  <div class="hud__item" style="text-align:center">
+                    <span>Combo</span>
+                    <strong id="combo">x1</strong>
+                  </div>
+                  <div class="hud__item hud__item--right">
+                    <span>Best</span>
+                    <strong id="best">00000</strong>
+                  </div>
+                </div>
+
+                <div class="game-overlay" id="gameOverlay">
+                  <div class="overlay__inner">
+                    <p class="overlay__kicker" id="overlayKicker">READY WHEN YOU ARE</p>
+                    <h3 id="overlayTitle">Steer. Grab. Don't get hit.</h3>
+                    <p id="overlayText">Grab the green stars. Dodge the coral rocks. Three lives, no excuses.</p>
+                    <div class="overlay__actions">
+                      <button class="btn" id="overlayButton" type="button">Start run</button>
+                      <button class="overlay__share" id="shareScore" type="button" hidden>Copy score</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="cabinet__controls">
+              <button class="control-btn control-btn--primary" id="startBtn" type="button">Start run</button>
+              <button class="control-btn" id="pauseBtn" type="button" disabled>Pause</button>
+              <button class="control-btn" id="soundBtn" type="button" aria-pressed="true">Sound on</button>
+              <button class="control-btn" id="fullBtn" type="button">Fullscreen</button>
+            </div>
+
+            <div class="touch-controls" aria-label="Touch controls">
+              <button class="touch-btn" id="touchLeft" type="button" aria-label="Steer left">←</button>
+              <button class="touch-btn" id="touchRight" type="button" aria-label="Steer right">→</button>
+            </div>
+          </div>
+
+          <aside class="game-info reveal" style="--delay: 0.08s">
+            <p class="section-index">01 / Play</p>
+            <h2>Neon Drift</h2>
+            <p>A tiny arcade game about staying calm in a mess of falling rocks. Built with canvas, CSS and a suspicious amount of coffee.</p>
+
+            <div class="mode-switch" role="group" aria-label="Game mode">
+              <button class="mode-btn" type="button" data-mode="chill" aria-pressed="true">Chill</button>
+              <button class="mode-btn" type="button" data-mode="turbo" aria-pressed="false">Turbo</button>
+            </div>
+
+            <ul class="how-list">
+              <li><span>01</span><div>Move with <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd>. On a phone, use the big arrows under the cabinet.</div></li>
+              <li><span>02</span><div>Grab a green star for points. Chain them before the timer runs out to raise your combo.</div></li>
+              <li><span>03</span><div>Dodge the coral meteors. A hit costs one life and gives you a short window to recover.</div></li>
+              <li><span>04</span><div>Press <kbd>P</kbd> or <kbd>Esc</kbd> to pause. Your best five runs stay in this browser.</div></li>
+            </ul>
+
+            <div class="best-card">
+              <span>Personal best</span>
+              <strong id="bestBig">00000</strong>
+              <small>Saved locally in this browser.</small>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <section class="section leaderboard" id="scores" aria-labelledby="scores-title">
+      <div class="container leaderboard__grid">
+        <div>
+          <p class="section-index reveal">02 / High scores</p>
+          <h2 class="section-title reveal" id="scores-title" style="--delay: 0.06s">The board.<br><em>Your name goes here.</em></h2>
+          <p class="section-intro reveal" style="--delay: 0.12s">Five slots. No login. Scores are stored on this device, so the leaderboard belongs to whoever is holding the keyboard.</p>
+        </div>
+
+        <ol class="score-list reveal" id="scoreList" style="--delay: 0.08s" aria-live="polite">
+          <li class="score-list__empty">No runs yet. The board is yours.</li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section" id="devlog" aria-labelledby="devlog-title">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="section-index reveal">03 / Devlog</p>
+            <h2 class="section-title reveal" id="devlog-title" style="--delay: 0.06s">Notes from the<br><em>smallest studio.</em></h2>
+          </div>
+          <p class="section-intro reveal" style="--delay: 0.12s">Short entries about making a game that fits in a browser tab, and the decisions that never made it into the patch notes.</p>
+        </div>
+
+        <div class="devlog-grid">
+          <article class="devlog-card reveal">
+            <figure class="devlog-card__media">
+              <img src="https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&amp;fit=crop&amp;w=1200&amp;q=85" alt="Retro arcade technology with glowing screens" width="1200" height="900" loading="lazy" onerror="this.hidden=true">
+            </figure>
+            <div class="devlog-card__body">
+              <p class="devlog-card__meta">Devlog 08 · 4 min read</p>
+              <h3>Why the ship is a triangle</h3>
+              <p>Triangles are fast to read at a glance, even when the screen is chaos. That was the whole brief.</p>
+              <details>
+                <summary>Read the entry <span aria-hidden="true">+</span></summary>
+                <div class="devlog-card__more">
+                  <p>I tried a little sprite with a cockpit, a fin and a glowing engine. It looked great in a still frame and turned into soup at 60 pixels wide. A triangle kept the silhouette clear when six meteors were falling at once.</p>
+                  <p>The final ship is three shapes: a bright body, a dark cockpit dot and a flame that never sits still. That is enough for the eye to track while the rest of the screen is moving.</p>
+                </div>
+              </details>
+            </div>
+          </article>
+
+          <article class="devlog-card reveal" style="--delay: 0.06s">
+            <figure class="devlog-card__media">
+              <img src="https://images.unsplash.com/photo-1511512578047-dfb367046420?auto=format&amp;fit=crop&amp;w=1200&amp;q=85" alt="A game controller held in front of a glowing screen" width="1200" height="900" loading="lazy" onerror="this.hidden=true">
+            </figure>
+            <div class="devlog-card__body">
+              <p class="devlog-card__meta">Devlog 07 · 5 min read</p>
+              <h3>Five minutes is a design constraint</h3>
+              <p>A browser game has to be fun before the tab loses its nerve. That changes the scope more than any engine choice.</p>
+              <details>
+                <summary>Read the entry <span aria-hidden="true">+</span></summary>
+                <div class="devlog-card__more">
+                  <p>Neon Drift has no tutorial screen, no inventory and no story beat. You press one button, move left or right, and learn the rules by bumping into them. The first run should last about thirty seconds. The second should make you want to beat it.</p>
+                  <p>That meant cutting three ideas that sounded good on paper: a dash move, a shield pickup and a boss. Each one added a rule the player had to learn before the fun arrived. The triangle stayed. The boss did not.</p>
+                </div>
+              </details>
+            </div>
+          </article>
+
+          <article class="devlog-card reveal" style="--delay: 0.12s">
+            <figure class="devlog-card__media">
+              <img src="https://images.unsplash.com/photo-1493711662062-fa541adb3fc8?auto=format&amp;fit=crop&amp;w=1200&amp;q=85" alt="A dimly lit gaming setup with neon light" width="1200" height="900" loading="lazy" onerror="this.hidden=true">
+            </figure>
+            <div class="devlog-card__body">
+              <p class="devlog-card__meta">Devlog 06 · 3 min read</p>
+              <h3>Make the high score feel like yours</h3>
+              <p>There is no server here. The leaderboard lives in the browser, which makes it feel more like a notebook than a trophy case.</p>
+              <details>
+                <summary>Read the entry <span aria-hidden="true">+</span></summary>
+                <div class="devlog-card__more">
+                  <p>I thought about adding a fake global leaderboard. It would have looked impressive and meant nothing. A local top five is smaller, but it is honest: it belongs to the person who played.</p>
+                  <p>Every score is saved with the date. When you beat your best, the old run slides down the list instead of disappearing. That tiny bit of history makes the next run feel like part of something.</p>
+                </div>
+              </details>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section about" id="about" aria-labelledby="about-title">
+      <div class="container about__grid">
+        <div>
+          <p class="section-index reveal">04 / About</p>
+          <h2 class="section-title reveal" id="about-title" style="--delay: 0.06s">One person.<br><em>Too many ideas.</em></h2>
+        </div>
+
+        <div class="about__copy reveal" style="--delay: 0.08s">
+          <p class="about__lead">Tiny Orbit is a one-person arcade for small, strange games that fit between the bigger things.</p>
+          <p>Everything here is built to load fast, play with one hand and leave you with a score to beat. No installs, no sign-up wall, no notification asking you to come back tomorrow.</p>
+          <p>The first cartridge is Neon Drift. More will show up when they are actually fun, not when the calendar says it is time for a launch.</p>
+          <div class="about__stats">
+            <div><span>Team</span><strong>01 person</strong></div>
+            <div><span>Live games</span><strong>01 right now</strong></div>
+            <div><span>Installs</span><strong>00 needed</strong></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="footer__top">
+        <div class="footer__mark" aria-hidden="true">TO</div>
+        <p>Small games for big breaks. Built in a browser tab, for browser tabs.</p>
+        <a href="#top">Back to top <span aria-hidden="true">↑</span></a>
+      </div>
+      <div class="footer__bottom">
+        <span>© <span id="year">2026</span> Tiny Orbit</span>
+        <span>Best played with sound <strong>on</strong></span>
+        <span>No trackers. No nonsense.</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // Pure helpers — kept in sync with the tested scratch copy.
+    function clamp(value, min, max) {
+      return Math.min(Math.max(value, min), max);
+    }
+
+    function levelForScore(score) {
+      return 1 + Math.floor(Math.max(0, Number(score) || 0) / 120);
+    }
+
+    function formatScore(score) {
+      return String(Math.max(0, Math.floor(Number(score) || 0))).padStart(5, '0');
+    }
+
+    function circleHitsBox(cx, cy, radius, box) {
+      const nearestX = clamp(cx, box.x - box.w / 2, box.x + box.w / 2);
+      const nearestY = clamp(cy, box.y - box.h / 2, box.y + box.h / 2);
+      const dx = cx - nearestX;
+      const dy = cy - nearestY;
+      return dx * dx + dy * dy <= radius * radius;
+    }
+
+    function loadScores(storage, key) {
+      try {
+        if (!storage) return [];
+        const raw = storage.getItem(key);
+        const parsed = JSON.parse(raw || '[]');
+        if (!Array.isArray(parsed)) return [];
+
+        return parsed
+          .filter((entry) => entry && Number.isFinite(Number(entry.score)) && Number(entry.score) > 0)
+          .map((entry) => ({
+            score: Math.floor(Number(entry.score)),
+            date: typeof entry.date === 'string' ? entry.date : new Date(0).toISOString()
+          }))
+          .sort((a, b) => b.score - a.score)
+          .slice(0, 5);
+      } catch (error) {
+        return [];
+      }
+    }
+
+    function addScore(scores, score, date) {
+      const value = Math.floor(Number(score) || 0);
+      const current = Array.isArray(scores) ? scores.slice(0, 5) : [];
+      if (value <= 0) return current;
+
+      return current
+        .concat([{
+          score: value,
+          date: typeof date === 'string' ? date : new Date().toISOString()
+        }])
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 5);
+    }
+
+    const qs = (selector, scope = document) => scope.querySelector(selector);
+    const qsa = (selector, scope = document) => Array.from(scope.querySelectorAll(selector));
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const SCORE_KEY = 'tinyOrbitScores';
+
+    // Page chrome.
+    const header = qs('#siteHeader');
+    const menuToggle = qs('#menuToggle');
+    const nav = qs('#primaryNav');
+    const navLinks = qsa('.nav__link');
+
+    function setMenu(open) {
+      nav.classList.toggle('is-open', open);
+      menuToggle.classList.toggle('is-open', open);
+      menuToggle.setAttribute('aria-expanded', String(open));
+      menuToggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+      document.body.classList.toggle('menu-open', open);
+    }
+
+    menuToggle.addEventListener('click', () => setMenu(!nav.classList.contains('is-open')));
+    qsa('a', nav).forEach((link) => link.addEventListener('click', () => setMenu(false)));
+    window.addEventListener('resize', () => { if (window.innerWidth > 920) setMenu(false); });
+
+    function updateHeader() {
+      header.classList.toggle('is-scrolled', window.scrollY > 22);
+    }
+
+    window.addEventListener('scroll', updateHeader, { passive: true });
+    updateHeader();
+
+    if ('IntersectionObserver' in window) {
+      const revealObserver = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+            revealObserver.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.12, rootMargin: '0px 0px -36px' });
+      qsa('.reveal').forEach((el) => revealObserver.observe(el));
+
+      const sectionObserver = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          navLinks.forEach((link) => {
+            link.classList.toggle('is-current', link.getAttribute('href') === '#' + entry.target.id);
+          });
+        });
+      }, { rootMargin: '-40% 0px -55% 0px', threshold: 0 });
+      ['play', 'scores', 'devlog', 'about'].forEach((id) => {
+        const section = qs('#' + id);
+        if (section) sectionObserver.observe(section);
+      });
+    } else {
+      qsa('.reveal').forEach((el) => el.classList.add('is-visible'));
+    }
+
+    qs('#year').textContent = String(new Date().getFullYear());
+
+    // Game setup.
+    const canvas = qs('#gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const gameScreen = qs('#gameScreen');
+    const gameOverlay = qs('#gameOverlay');
+    const overlayKicker = qs('#overlayKicker');
+    const overlayTitle = qs('#overlayTitle');
+    const overlayText = qs('#overlayText');
+    const overlayButton = qs('#overlayButton');
+    const shareScoreButton = qs('#shareScore');
+    const gameStatus = qs('#gameStatus');
+    const scoreEl = qs('#score');
+    const comboEl = qs('#combo');
+    const bestEl = qs('#best');
+    const bestBig = qs('#bestBig');
+    const livesEl = qs('#lives');
+    const startBtn = qs('#startBtn');
+    const pauseBtn = qs('#pauseBtn');
+    const soundBtn = qs('#soundBtn');
+    const fullBtn = qs('#fullBtn');
+    const touchLeft = qs('#touchLeft');
+    const touchRight = qs('#touchRight');
+    const scoreList = qs('#scoreList');
+    const modeButtons = qsa('[data-mode]');
+
+    const player = { x: 400, y: 536, w: 34, h: 30, speed: 440 };
+    let W = 800;
+    let H = 600;
+    let dpr = 1;
+    let gameState = 'idle';
+    let gameMode = 'chill';
+    let score = 0;
+    let best = 0;
+    let lives = 3;
+    let level = 1;
+    let combo = 1;
+    let comboTimer = 0;
+    let invuln = 0;
+    let shake = 0;
+    let starTimer = 0;
+    let meteorTimer = 0;
+    let stars = [];
+    let meteors = [];
+    let particles = [];
+    let bgStars = [];
+    let lastFrame = 0;
+    let soundOn = true;
+    let audioCtx = null;
+    let scores = [];
+    let storage = null;
+    const keys = new Set();
+    const touch = { left: false, right: false };
+
+    function getStorage() {
+      try {
+        const testKey = '__tiny_orbit_test__';
+        window.localStorage.setItem(testKey, '1');
+        window.localStorage.removeItem(testKey);
+        return window.localStorage;
+      } catch (error) {
+        return null;
+      }
+    }
+
+    storage = getStorage();
+    scores = loadScores(storage, SCORE_KEY);
+    best = scores[0] ? scores[0].score : 0;
+
+    function formatDate(value) {
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return '—';
+      return new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }).format(date);
+    }
+
+    function renderScores() {
+      scoreList.replaceChildren();
+      if (!scores.length) {
+        const empty = document.createElement('li');
+        empty.className = 'score-list__empty';
+        empty.textContent = 'No runs yet. The board is yours.';
+        scoreList.appendChild(empty);
+        return;
+      }
+
+      scores.forEach((entry, index) => {
+        const row = document.createElement('li');
+        row.className = 'score-row';
+
+        const rank = document.createElement('span');
+        rank.className = 'score-row__rank';
+        rank.textContent = String(index + 1).padStart(2, '0');
+
+        const value = document.createElement('span');
+        value.className = 'score-row__value';
+        value.textContent = formatScore(entry.score);
+
+        const date = document.createElement('span');
+        date.className = 'score-row__date';
+        date.textContent = formatDate(entry.date);
+
+        row.append(rank, value, date);
+        scoreList.appendChild(row);
+      });
+    }
+
+    function updateHud() {
+      scoreEl.textContent = formatScore(score);
+      comboEl.textContent = 'x' + combo;
+      bestEl.textContent = formatScore(best);
+      bestBig.textContent = formatScore(best);
+      livesEl.replaceChildren();
+      for (let i = 0; i < 3; i += 1) {
+        const life = document.createElement('span');
+        life.className = 'life' + (i < lives ? ' is-on' : '');
+        livesEl.appendChild(life);
+      }
+    }
+
+    function setStatus(text, tone) {
+      gameStatus.textContent = text;
+      gameStatus.dataset.tone = tone || '';
+    }
+
+    function showOverlay(kicker, title, text, buttonLabel, showShare) {
+      overlayKicker.textContent = kicker;
+      overlayTitle.textContent = title;
+      overlayText.textContent = text;
+      overlayButton.textContent = buttonLabel;
+      shareScoreButton.hidden = !showShare;
+      gameOverlay.classList.remove('is-hidden');
+    }
+
+    function hideOverlay() {
+      gameOverlay.classList.add('is-hidden');
+    }
+
+    function buildBgStars() {
+      bgStars = Array.from({ length: 72 }, () => ({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        r: 0.5 + Math.random() * 1.3,
+        alpha: 0.25 + Math.random() * 0.55,
+        phase: Math.random() * Math.PI * 2
+      }));
+    }
+
+    function resizeCanvas() {
+      const rect = gameScreen.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      W = Math.max(320, Math.round(rect.width));
+      H = Math.max(240, Math.round(rect.height));
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      player.y = H - 64;
+      player.x = clamp(player.x, 26, W - 26);
+      buildBgStars();
+      draw();
+    }
+
+    function spawnStar() {
+      stars.push({
+        x: 30 + Math.random() * (W - 60),
+        y: -20,
+        r: 10,
+        speed: 92 + level * 10,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+
+    function spawnMeteor() {
+      const r = 15 + Math.random() * 13;
+      meteors.push({
+        x: r + 20 + Math.random() * (W - 2 * r - 40),
+        y: -r - 10,
+        r,
+        speed: 118 + level * 14 + Math.random() * 30,
+        rot: Math.random() * Math.PI * 2,
+        spin: (Math.random() - 0.5) * 2.4
+      });
+    }
+
+    function spawnParticles(x, y, color, count) {
+      for (let i = 0; i < count; i += 1) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 50 + Math.random() * 190;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          size: 2 + Math.random() * 3,
+          color,
+          life: 0.4 + Math.random() * 0.45,
+          maxLife: 0.85
+        });
+      }
+    }
+
+    function updateParticles(dt) {
+      for (let i = particles.length - 1; i >= 0; i -= 1) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 150 * dt;
+        p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+    }
+
+    function ensureAudio() {
+      if (!soundOn) return null;
+      if (!audioCtx) {
+        const AudioCtor = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtor) return null;
+        audioCtx = new AudioCtor();
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+
+    function tone(freq, duration, type, gain, delay) {
+      const ac = ensureAudio();
+      if (!ac) return;
+      const osc = ac.createOscillator();
+      const amp = ac.createGain();
+      const start = ac.currentTime + (delay || 0);
+      osc.type = type || 'square';
+      osc.frequency.setValueAtTime(freq, start);
+      amp.gain.setValueAtTime(gain || 0.04, start);
+      amp.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+      osc.connect(amp);
+      amp.connect(ac.destination);
+      osc.start(start);
+      osc.stop(start + duration + 0.02);
+    }
+
+    function playSound(name) {
+      if (!soundOn) return;
+      if (name === 'collect') {
+        tone(880, 0.08, 'square', 0.035);
+        tone(1320, 0.1, 'square', 0.025, 0.05);
+      } else if (name === 'hit') {
+        tone(140, 0.22, 'sawtooth', 0.06);
+        tone(80, 0.3, 'square', 0.05, 0.04);
+      } else if (name === 'start') {
+        [440, 554, 659, 880].forEach((freq, index) => tone(freq, 0.1, 'triangle', 0.04, index * 0.07));
+      } else if (name === 'over') {
+        [330, 262, 196].forEach((freq, index) => tone(freq, 0.18, 'triangle', 0.05, index * 0.1));
+      } else if (name === 'pause') {
+        tone(520, 0.08, 'triangle', 0.03);
+      }
+    }
+
+    function resetRun() {
+      score = 0;
+      lives = 3;
+      level = 1;
+      combo = 1;
+      comboTimer = 0;
+      invuln = 1.5;
+      shake = 0;
+      stars = [];
+      meteors = [];
+      particles = [];
+      starTimer = 0.25;
+      meteorTimer = 0.9;
+      player.x = W / 2;
+      player.y = H - 64;
+      updateHud();
+    }
+
+    function startRun() {
+      ensureAudio();
+      resetRun();
+      gameState = 'playing';
+      lastFrame = performance.now();
+      pauseBtn.disabled = false;
+      pauseBtn.textContent = 'Pause';
+      setStatus('LIVE', 'live');
+      hideOverlay();
+      playSound('start');
+    }
+
+    function endRun() {
+      gameState = 'over';
+      pauseBtn.disabled = true;
+      pauseBtn.textContent = 'Pause';
+      if (score > 0) {
+        scores = addScore(scores, score, new Date().toISOString());
+        if (storage) {
+          try { storage.setItem(SCORE_KEY, JSON.stringify(scores)); } catch (error) {}
+        }
+        best = scores[0] ? scores[0].score : best;
+        renderScores();
+      }
+      updateHud();
+      setStatus('RUN OVER', 'over');
+      showOverlay(
+        'RUN COMPLETE',
+        'Run over.',
+        'You scored ' + formatScore(score) + '. Best: ' + formatScore(best) + '.',
+        'Play again',
+        true
+      );
+      playSound('over');
+    }
+
+    function togglePause() {
+      if (gameState === 'playing') {
+        gameState = 'paused';
+        pauseBtn.textContent = 'Resume';
+        setStatus('PAUSED');
+        showOverlay('PAUSED', 'Paused.', 'Take a breath. Your run is exactly where you left it.', 'Resume', false);
+        playSound('pause');
+      } else if (gameState === 'paused') {
+        gameState = 'playing';
+        lastFrame = performance.now();
+        pauseBtn.textContent = 'Pause';
+        setStatus('LIVE', 'live');
+        hideOverlay();
+        playSound('pause');
+      }
+    }
+
+    function collectStar(star) {
+      score += 10 * combo;
+      combo = Math.min(combo + 1, 5);
+      comboTimer = 3.5;
+      spawnParticles(star.x, star.y, '#c7ff3e', 10);
+      playSound('collect');
+      updateHud();
+    }
+
+    function hitMeteor(meteor) {
+      lives = Math.max(0, lives - 1);
+      invuln = 1.7;
+      combo = 1;
+      comboTimer = 0;
+      shake = 16;
+      spawnParticles(meteor.x, meteor.y, '#ff4d6d', 26);
+      playSound('hit');
+      updateHud();
+      if (lives <= 0) endRun();
+    }
+
+    function update(dt) {
+      const factor = gameMode === 'turbo' ? 1.55 : 1;
+      let direction = 0;
+      if (keys.has('arrowleft') || keys.has('a') || touch.left) direction -= 1;
+      if (keys.has('arrowright') || keys.has('d') || touch.right) direction += 1;
+      player.x = clamp(player.x + direction * player.speed * dt, 26, W - 26);
+      player.y = H - 64;
+
+      invuln = Math.max(0, invuln - dt);
+      if (comboTimer > 0) {
+        comboTimer -= dt;
+        if (comboTimer <= 0) combo = 1;
+      }
+
+      starTimer -= dt;
+      if (starTimer <= 0) {
+        spawnStar();
+        starTimer = Math.max(0.24, 0.56 - level * 0.025) / factor;
+      }
+
+      meteorTimer -= dt;
+      if (meteorTimer <= 0) {
+        spawnMeteor();
+        meteorTimer = Math.max(0.3, 0.95 - level * 0.035) / factor;
+      }
+
+      const playerBox = { x: player.x, y: player.y, w: player.w, h: player.h };
+
+      for (let i = stars.length - 1; i >= 0; i -= 1) {
+        const star = stars[i];
+        star.y += star.speed * factor * dt;
+        star.phase += dt * 5;
+        if (star.y > H + 26) {
+          stars.splice(i, 1);
+          continue;
+        }
+        if (circleHitsBox(star.x, star.y, star.r, playerBox)) {
+          collectStar(star);
+          stars.splice(i, 1);
+        }
+      }
+
+      for (let i = meteors.length - 1; i >= 0; i -= 1) {
+        const meteor = meteors[i];
+        meteor.y += meteor.speed * factor * dt;
+        meteor.rot += meteor.spin * dt;
+        if (meteor.y > H + meteor.r + 24) {
+          meteors.splice(i, 1);
+          continue;
+        }
+        if (invuln <= 0 && circleHitsBox(meteor.x, meteor.y, meteor.r * 0.82, playerBox)) {
+          hitMeteor(meteor);
+          meteors.splice(i, 1);
+          if (gameState !== 'playing') break;
+        }
+      }
+
+      updateParticles(dt);
+      if (shake > 0) shake = Math.max(0, shake - dt * 45);
+
+      const nextLevel = levelForScore(score);
+      if (nextLevel !== level) {
+        level = nextLevel;
+        updateHud();
+      }
+    }
+
+    function drawStarShape(cx, cy, outer, inner, points) {
+      ctx.beginPath();
+      for (let i = 0; i < points * 2; i += 1) {
+        const radius = i % 2 === 0 ? outer : inner;
+        const angle = (i / (points * 2)) * Math.PI * 2 - Math.PI / 2;
+        const x = cx + Math.cos(angle) * radius;
+        const y = cy + Math.sin(angle) * radius;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+
+      const bg = ctx.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, '#080812');
+      bg.addColorStop(1, '#0c0c18');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.strokeStyle = 'rgba(199, 255, 62, 0.055)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x <= W; x += 64) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, H);
+        ctx.stroke();
+      }
+      for (let y = 0; y <= H; y += 64) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(W, y);
+        ctx.stroke();
+      }
+
+      const now = performance.now();
+      bgStars.forEach((star) => {
+        const twinkle = 0.5 + 0.5 * Math.sin(now * 0.001 + star.phase);
+        ctx.globalAlpha = star.alpha * (0.55 + twinkle * 0.45);
+        ctx.fillStyle = '#f2eee2';
+        ctx.beginPath();
+        ctx.arc(star.x, star.y, star.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+
+      ctx.save();
+      if (shake > 0) {
+        ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+      }
+
+      stars.forEach((star) => {
+        ctx.save();
+        ctx.translate(star.x, star.y);
+        ctx.rotate(Math.sin(star.phase) * 0.25);
+        ctx.shadowColor = '#c7ff3e';
+        ctx.shadowBlur = 18;
+        ctx.fillStyle = '#c7ff3e';
+        drawStarShape(0, 0, star.r * 1.25, star.r * 0.46, 4);
+        ctx.fill();
+        ctx.restore();
+      });
+
+      meteors.forEach((meteor) => {
+        ctx.save();
+        ctx.translate(meteor.x, meteor.y);
+        ctx.rotate(meteor.rot);
+        ctx.shadowColor = '#ff4d6d';
+        ctx.shadowBlur = 16;
+        ctx.fillStyle = '#ff4d6d';
+        ctx.beginPath();
+        for (let i = 0; i < 9; i += 1) {
+          const angle = (i / 9) * Math.PI * 2;
+          const radius = i % 2 === 0 ? meteor.r : meteor.r * 0.7;
+          const x = Math.cos(angle) * radius;
+          const y = Math.sin(angle) * radius;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = 'rgba(7, 7, 12, 0.35)';
+        ctx.beginPath();
+        ctx.arc(-meteor.r * 0.15, -meteor.r * 0.1, meteor.r * 0.38, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+
+      particles.forEach((particle) => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, particle.life / particle.maxLife);
+        ctx.fillStyle = particle.color;
+        ctx.beginPath();
+        ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+
+      ctx.save();
+      ctx.translate(player.x, player.y);
+      if (invuln > 0 && Math.floor(invuln * 10) % 2 === 0) ctx.globalAlpha = 0.34;
+
+      const flame = 8 + Math.sin(now * 0.02) * 4;
+      ctx.fillStyle = '#ff4d6d';
+      ctx.beginPath();
+      ctx.moveTo(-7, 16);
+      ctx.lineTo(0, 26 + flame);
+      ctx.lineTo(7, 16);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.shadowColor = '#69e7ff';
+      ctx.shadowBlur = 24;
+      ctx.fillStyle = '#f2eee2';
+      ctx.beginPath();
+      ctx.moveTo(0, -24);
+      ctx.lineTo(18, 16);
+      ctx.lineTo(6, 12);
+      ctx.lineTo(0, 22);
+      ctx.lineTo(-6, 12);
+      ctx.lineTo(-18, 16);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#69e7ff';
+      ctx.beginPath();
+      ctx.arc(0, -4, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    function loop(now) {
+      const dt = lastFrame ? Math.min((now - lastFrame) / 1000, 0.033) : 0;
+      lastFrame = now;
+      if (gameState === 'playing') update(dt);
+      else if (gameState !== 'paused') updateParticles(dt);
+      draw();
+      window.requestAnimationFrame(loop);
+    }
+
+    function bindHold(button, side) {
+      const set = (value) => {
+        touch[side] = value;
+        button.classList.toggle('is-down', value);
+      };
+      button.addEventListener('pointerdown', (event) => {
+        event.preventDefault();
+        if (button.setPointerCapture) button.setPointerCapture(event.pointerId);
+        set(true);
+      });
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach((eventName) => {
+        button.addEventListener(eventName, () => set(false));
+      });
+    }
+
+    bindHold(touchLeft, 'left');
+    bindHold(touchRight, 'right');
+
+    overlayButton.addEventListener('click', () => {
+      if (gameState === 'paused') togglePause();
+      else startRun();
+    });
+
+    startBtn.addEventListener('click', () => {
+      if (gameState === 'paused') togglePause();
+      else startRun();
+    });
+
+    pauseBtn.addEventListener('click', togglePause);
+
+    soundBtn.addEventListener('click', () => {
+      soundOn = !soundOn;
+      soundBtn.setAttribute('aria-pressed', String(soundOn));
+      soundBtn.textContent = soundOn ? 'Sound on' : 'Sound off';
+      if (soundOn) ensureAudio();
+    });
+
+    fullBtn.addEventListener('click', () => {
+      if (!document.fullscreenElement) {
+        if (gameScreen.requestFullscreen) gameScreen.requestFullscreen().catch(() => {});
+      } else if (document.exitFullscreen) {
+        document.exitFullscreen();
+      }
+    });
+
+    document.addEventListener('fullscreenchange', () => {
+      fullBtn.textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen';
+      window.setTimeout(resizeCanvas, 80);
+    });
+
+    modeButtons.forEach((button) => {
+      button.addEventListener('click', () => {
+        gameMode = button.dataset.mode;
+        modeButtons.forEach((modeButton) => {
+          modeButton.setAttribute('aria-pressed', String(modeButton === button));
+        });
+      });
+    });
+
+    window.addEventListener('keydown', (event) => {
+      const tag = event.target && event.target.tagName ? event.target.tagName : '';
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) return;
+      const key = event.key.toLowerCase();
+      const onControl = event.target && event.target.closest && event.target.closest('button, a');
+
+      if (key === ' ' && !onControl && (gameState === 'idle' || gameState === 'over')) {
+        event.preventDefault();
+        startRun();
+        return;
+      }
+
+      if ((key === 'p' || key === 'escape') && (gameState === 'playing' || gameState === 'paused')) {
+        event.preventDefault();
+        togglePause();
+        return;
+      }
+
+      if (key === 'arrowleft' || key === 'arrowright' || key === 'a' || key === 'd') {
+        if (gameState === 'playing') event.preventDefault();
+        keys.add(key);
+      }
+    });
+
+    window.addEventListener('keyup', (event) => {
+      keys.delete(event.key.toLowerCase());
+    });
+
+    window.addEventListener('blur', () => {
+      keys.clear();
+      touch.left = false;
+      touch.right = false;
+      touchLeft.classList.remove('is-down');
+      touchRight.classList.remove('is-down');
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && gameState === 'playing') togglePause();
+    });
+
+    async function copyText(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return;
+      }
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      const ok = document.execCommand('copy');
+      textarea.remove();
+      if (!ok) throw new Error('Copy failed');
+    }
+
+    shareScoreButton.addEventListener('click', async () => {
+      const url = window.location.href.split('#')[0] + '#play';
+      const message = 'I scored ' + score + ' in Neon Drift at Tiny Orbit. Beat it: ' + url;
+      const original = shareScoreButton.textContent;
+      try {
+        await copyText(message);
+        shareScoreButton.textContent = 'Copied!';
+        window.setTimeout(() => { shareScoreButton.textContent = original; }, 1500);
+      } catch (error) {
+        shareScoreButton.textContent = 'Copy failed';
+        window.setTimeout(() => { shareScoreButton.textContent = original; }, 1500);
+      }
+    });
+
+    if ('ResizeObserver' in window) {
+      const resizeObserver = new ResizeObserver(resizeCanvas);
+      resizeObserver.observe(gameScreen);
+    } else {
+      window.addEventListener('resize', resizeCanvas);
+    }
+
+    // Boot.
+    if (!gameScreen.requestFullscreen) fullBtn.hidden = true;
+    renderScores();
+    updateHud();
+    resizeCanvas();
+    showOverlay('READY WHEN YOU ARE', 'Steer. Grab. Don\'t get hit.', 'Grab the green stars. Dodge the coral rocks. Three lives, no excuses.', 'Start run', false);
+    setStatus('READY');
+    pauseBtn.disabled = true;
+    lastFrame = performance.now();
+    window.requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
